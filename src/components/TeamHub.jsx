@@ -1,3 +1,4 @@
+import { tableFixtureFilter, isPublicMatch } from '../utils/withdrawalAwards.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -17,7 +18,7 @@ export default function TeamHub({team}){
  const season=seasonNow(),previous=`${Number(season.slice(0,4))-1}/${season.slice(2,4)}`
  useEffect(()=>{try{setFollowed(JSON.parse(localStorage.getItem('ecfa-followed-team'))?.id===team.id)}catch{}},[team.id])
  useEffect(()=>{let active=true;setData(null);setError('');Promise.all([
-  all('fixtures',fields,q=>q.eq('hidden_from_public',false)),
+  all('fixtures',fields,q=>q.or(tableFixtureFilter)),
   all('fixture_scorers','id,fixture_id,team_id,goals,player:player_id(id,first_name,last_name)',q=>q.eq('team_id',team.id)),
   all('stage_teams','id,group_id,team:team_id(id,name,logo_url),stage:stage_id(id,competition:competition_id(slug,season))'),
   all('historic_fixtures','id,season,fixture_date,competition_name,home_team_id,away_team_id,home_team_name,away_team_name,home_goals,away_goals',q=>q.in('season',[previous,previous.replace('/','-')]).or(`home_team_id.eq.${team.id},away_team_id.eq.${team.id}`)).then(rows=>({rows})).catch(()=>({rows:[],unavailable:true})),
@@ -25,13 +26,14 @@ export default function TeamHub({team}){
  const model=useMemo(()=>{
  if(!data)return null
  const current=data.fixtures.filter(f=>seasonKey(f.stage?.competition?.season)===season)
- const stats=teamStats(current,team.id)
+ const visible=current.filter(isPublicMatch)
+ const stats=teamStats(visible,team.id)
  const ids=new Set(stats.games.map(f=>f.id)),agg=new Map()
  for(const s of data.scorers){if(!ids.has(s.fixture_id)||!s.player)continue;const key=s.player.id;const p=agg.get(key)||{id:key,name:`${s.player.first_name||''} ${s.player.last_name||''}`.trim(),goals:0};p.goals+=Number(s.goals||0);agg.set(key,p)}
  const scorers=[...agg.values()].filter(p=>p.goals>0).sort((a,b)=>b.goals-a.goals||a.name.localeCompare(b.name))
- const next=current.filter(f=>belongs(f,team.id)&&f.status==='scheduled'&&f.fixture_date&&new Date(f.fixture_date)>=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z')).sort((a,b)=>a.fixture_date.localeCompare(b.fixture_date))[0]
+ const next=visible.filter(f=>belongs(f,team.id)&&f.status==='scheduled'&&f.fixture_date&&new Date(f.fixture_date)>=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z')).sort((a,b)=>a.fixture_date.localeCompare(b.fixture_date))[0]
  const opponent=next?(next.home_team?.id===team.id?next.away_team:next.home_team):null
- const opponentStats=opponent?teamStats(current,opponent.id):null
+ const opponentStats=opponent?teamStats(visible,opponent.id):null
  const h2h=opponent?stats.games.filter(f=>belongs(f,opponent.id)):[]
  const league=current.filter(f=>f.stage?.competition?.slug==='appin-league')
  const memberships=data.members.filter(m=>m.stage?.competition?.slug==='appin-league'&&seasonKey(m.stage?.competition?.season)===season)
@@ -41,7 +43,7 @@ export default function TeamHub({team}){
  const leagueTeams=membership?memberships.filter(m=>m.group_id===membership.group_id&&m.stage.id===membership.stage.id).map(m=>m.team):[...new Map(league.flatMap(f=>[f.home_team,f.away_team]).filter(Boolean).map(t=>[t.id,t])).values()]
  const table=computeStandings(leagueTeams,groupLeague),row=table.find(r=>r.teamId===team.id)
  const rank=row&&row.played?1+table.filter(r=>r.points>row.points||(r.points===row.points&&r.goalDifference>row.goalDifference)||(r.points===row.points&&r.goalDifference===row.goalDifference&&r.goalsFor>row.goalsFor)).length:null
- const leagueStats=teamStats(league,team.id)
+ const leagueStats=teamStats(league.filter(isPublicMatch),team.id)
  const historic=data.archive.rows.filter(f=>/league/i.test(f.competition_name||'')&&!/cup/i.test(f.competition_name||'')).map(f=>({...f,status:'played',home_score:f.home_goals,away_score:f.away_goals,home_team:{id:f.home_team_id,name:f.home_team_name},away_team:{id:f.away_team_id,name:f.away_team_name}}))
  const priorStats=teamStats(historic,team.id),n=leagueStats.games.length,priorEnough=n>0&&priorStats.games.length>=n
  const points=games=>games.reduce((sum,f)=>sum+(teamResult(f,team.id)==='W'?3:teamResult(f,team.id)==='D'?1:0),0)

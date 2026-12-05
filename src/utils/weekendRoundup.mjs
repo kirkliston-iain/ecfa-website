@@ -1,3 +1,4 @@
+import { isPublicMatch } from './withdrawalAwards.mjs'
 export function ukDay(value){if(!value)return '';return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value))}
 export function saturdayFor(value){const date=new Date(`${value}T12:00:00Z`);date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+1)%7));return date.toISOString().slice(0,10)}
 export function weekendDay(value){const day=new Date(`${ukDay(value)}T12:00:00Z`).getUTCDay();return day===0||day===6}
@@ -5,7 +6,7 @@ export function finalScores(f){return f.went_to_extra_time&&f.home_extra_time_sc
 export function roundup(fixtures,scorers,cards,saturday){
  const sunday=new Date(`${saturday}T12:00:00Z`);sunday.setUTCDate(sunday.getUTCDate()+1)
  const end=sunday.toISOString().slice(0,10)
- const weekend=fixtures.filter(f=>f.hidden_from_public===false&&ukDay(f.fixture_date)>=saturday&&ukDay(f.fixture_date)<=end)
+ const weekend=fixtures.filter(f=>f.hidden_from_public===false&&isPublicMatch(f)&&ukDay(f.fixture_date)>=saturday&&ukDay(f.fixture_date)<=end)
  const matches=weekend.filter(f=>f.status==='played'&&f.home_score!=null&&f.away_score!=null)
  const ids=new Set(matches.map(f=>f.id)),players=new Map(),teams=new Map(),winners=new Set()
  let goals=0,wins=0,draws=0,shootouts=0,clean=0,homeWins=0,awayWins=0

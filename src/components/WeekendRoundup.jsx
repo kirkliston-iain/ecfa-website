@@ -1,3 +1,4 @@
+import { tableFixtureFilter, isPublicMatch } from '../utils/withdrawalAwards.mjs'
 import {useEffect,useMemo,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {supabase} from '../supabaseClient'
@@ -14,8 +15,8 @@ export default function WeekendRoundup(){
  const [data,setData]=useState(null),[selected,setSelected]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[imageUrl,setImageUrl]=useState(''),[imageBlob,setImageBlob]=useState(null),[imageError,setImageError]=useState(''),[preview,setPreview]=useState(false)
  useEffect(()=>{let active=true,inFlight=false;async function load(){if(inFlight)return;inFlight=true;try{
  const start=`${seasonNow().slice(0,4)}-07-01`
- const fixtures=await rows('fixtures','id,fixture_date,status,hidden_from_public,home_score,away_score,went_to_extra_time,home_extra_time_score,away_extra_time_score,decided_by_penalties,home_penalty_score,away_penalty_score,group_id,stage:stage_id(id,name,competition:competition_id(slug,name,season)),home_team:home_team_id(id,name,logo_url),away_team:away_team_id(id,name,logo_url)',q=>q.eq('hidden_from_public',false).gte('fixture_date',start))
- const eligible=fixtures.filter(f=>weekendDay(f.fixture_date)&&ukDay(f.fixture_date)<=ukDay(new Date()))
+ const fixtures=await rows('fixtures','id,fixture_date,status,hidden_from_public,home_score,away_score,went_to_extra_time,home_extra_time_score,away_extra_time_score,decided_by_penalties,home_penalty_score,away_penalty_score,group_id,stage:stage_id(id,name,competition:competition_id(slug,name,season)),home_team:home_team_id(id,name,logo_url),away_team:away_team_id(id,name,logo_url)',q=>q.or(tableFixtureFilter).gte('fixture_date',start))
+ const eligible=fixtures.filter(f=>isPublicMatch(f)&&weekendDay(f.fixture_date)&&ukDay(f.fixture_date)<=ukDay(new Date()))
  const ids=eligible.filter(f=>f.status==='played').map(f=>f.id)
  const optional=async(table,select)=>{if(!ids.length)return{rows:[],available:true};try{return{rows:await rows(table,select,q=>q.in('fixture_id',ids)),available:true}}catch{return{rows:[],available:false}}}
  const [scorers,cards,members]=await Promise.all([optional('fixture_scorers','id,fixture_id,team_id,goals,player:player_id(id,first_name,last_name)'),optional('discipline_records','id,fixture_id,card_type,card_count'),rows('stage_teams','id,group_id,group:group_id(name),team:team_id(id,name,logo_url),stage:stage_id(id,name,competition:competition_id(slug,season))').then(rows=>({rows,available:true})).catch(()=>({rows:[],available:false}))])

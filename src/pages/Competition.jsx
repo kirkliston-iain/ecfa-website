@@ -1,3 +1,4 @@
+import { tableFixtureFilter, isPublicMatch } from '../utils/withdrawalAwards.mjs'
 import { useRememberedState, useRememberedScroll } from '../hooks/usePageMemory'
 import ManagedSponsorLogo from '../components/ManagedSponsorLogo'
 import { useEffect, useMemo } from 'react'
@@ -56,7 +57,7 @@ export default function Competition() {
               'id, round_name, fixture_date, venue, assistant_1_name, assistant_2_name, home_placeholder, away_placeholder, home_score, away_score, went_to_extra_time, home_extra_time_score, away_extra_time_score, decided_by_penalties, home_penalty_score, away_penalty_score, status, group_id, home_team:home_team_id(id, name, logo_url), away_team:away_team_id(id, name, logo_url)'
             )
             .eq('stage_id', stage.id)
-            .eq('hidden_from_public', false)
+            .or(tableFixtureFilter)
             .order('fixture_date', { ascending: true })
 
           let standingsByGroup = {}
@@ -225,7 +226,7 @@ export default function Competition() {
           <h3 style={{ fontSize: 13, marginBottom: 10, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
             Fixtures &amp; Results
           </h3>
-          <FixtureWeekNav fixtures={stage.fixtures} />
+          <FixtureWeekNav fixtures={stage.fixtures.filter(isPublicMatch)} />
         </section>
       ))}
 

@@ -1,3 +1,4 @@
+import { tableFixtureFilter, isPublicMatch } from '../utils/withdrawalAwards.mjs'
 import FollowedTeamLink from '../components/FollowedTeamLink'
 import '../components/teamHub.css'
 import PitchStatus, { PitchReportSummary } from '../components/PitchStatus'
@@ -129,7 +130,7 @@ async function loadCompetition(meta) {
       'id, fixture_date, venue, referee_name, assistant_1_name, assistant_2_name, round_name, home_placeholder, away_placeholder, home_score, away_score, went_to_extra_time, home_extra_time_score, away_extra_time_score, decided_by_penalties, home_penalty_score, away_penalty_score, status, group_id, stage_id, home_team:home_team_id(id, name, logo_url), away_team:away_team_id(id, name, logo_url)'
     )
     .in('stage_id', stageIds.length ? stageIds : ['00000000-0000-0000-0000-000000000000'])
-    .eq('hidden_from_public', false)
+    .or(tableFixtureFilter)
 
   const groupTeams = {}
   const groupNames = {}
@@ -153,7 +154,7 @@ async function loadCompetition(meta) {
     isGroupStage: groupStageIds.has(f.stage_id),
   }))
 
-  return { ...meta, fixtures: taggedFixtures, groupTeams, groupNames }
+  return { ...meta, fixtures: taggedFixtures.filter(isPublicMatch), tableFixtures: taggedFixtures, groupTeams, groupNames }
 }
 
 async function loadHistoricResults() {
@@ -909,7 +910,7 @@ export default function Home() {
     if (!groupId) return []
     return computeStandings(
       appin.groupTeams[groupId],
-      appin.fixtures.filter((f) => f.group_id === groupId)
+      appin.tableFixtures.filter((f) => f.group_id === groupId)
     )
   }, [competitions])
 

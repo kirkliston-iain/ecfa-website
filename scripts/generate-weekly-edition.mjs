@@ -1,3 +1,4 @@
+import { tableFixtureFilter } from '../src/utils/withdrawalAwards.mjs'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 import { buildWeeklyEdition, londonDate } from '../src/utils/weeklyEdition.mjs'
@@ -20,7 +21,7 @@ async function load(table,select) {
   const rows=[]
   for(let offset=0;;offset+=1000) {
     let query=db.from(table).select(select).order('id').range(offset,offset+999)
-    if(table==='fixtures') query=query.eq('hidden_from_public',false)
+    if(table==='fixtures') query=query.or(tableFixtureFilter)
     if(table==='news_stories') query=query.eq('status','published')
     if(table==='sponsors') query=query.eq('is_published',true)
     const {data,error}=await query

@@ -1,3 +1,4 @@
+import { isWithdrawalAward, isPublicMatch } from './withdrawalAwards.mjs'
 import { computeStandings } from './standings.js'
 
 export function londonDate(value) {
@@ -25,11 +26,12 @@ export function buildWeeklyEdition(raw, date) {
   const season = competition.season
   const start = shiftDay(date, -6)
   const fixtures = raw.fixtures.filter(f => f.hidden_from_public === false && f.stage?.competition?.season === season && f.fixture_date && f.home_team && f.away_team)
-  const played = fixtures.filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && londonDate(f.fixture_date) <= date)
+  const tablePlayed = raw.fixtures.filter(f => (f.hidden_from_public === false || isWithdrawalAward(f)) && f.stage?.competition?.season === season && f.fixture_date && f.home_team && f.away_team).filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && londonDate(f.fixture_date) <= date)
+  const played = fixtures.filter(isPublicMatch).filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && londonDate(f.fixture_date) <= date)
   const leagueStages = raw.stages.filter(s => s.competition_id === competition.id && s.stage_type === 'group')
   const tableSets = leagueStages.flatMap(stage => (stage.groups || []).map(group => {
     const teams = raw.stage_teams.filter(t => t.stage_id === stage.id && t.group_id === group.id).map(t => t.team)
-    const matches = played.filter(f => f.stage_id === stage.id && f.group_id === group.id)
+    const matches = tablePlayed.filter(f => f.stage_id === stage.id && f.group_id === group.id)
     return { name: group.name, rows: computeStandings(teams, matches) }
   }))
   const rows = tableSets.flatMap(t => t.rows)

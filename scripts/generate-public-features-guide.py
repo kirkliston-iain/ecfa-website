@@ -131,6 +131,7 @@ story.append(card_grid([
     ('Upcoming fixtures', 'See the competition, home and away teams, badges, kick-off time, venue and appointed referee when available. Assigned Assistant 1 and Assistant 2 appear underneath, with links to their profiles.'),
     ('Results and scores', 'Completed games show the score and link to an individual match page.'),
     ('Match details', 'Follow club names, scores, competitions, scorers, venues and referees into their recorded history. Match previews link to previous meetings. Back restores your selections and position. Venue history supports season filters from 2025/26.'),
+    ('Awarded results after a withdrawal', 'Administrative 3–0 awards remain included in league and cup standings, but are hidden from public match lists, recent form and match details. Completed matches remain visible. See News for the withdrawal announcement.'),
     ('Current standings', 'A league-table snapshot provides a quick view of team positions, performance and recent five-game form, with a shareable table graphic.'),
     ('Competitions this week', 'Compact links below the matchday fixtures open each competition with games scheduled in the selected Monday-to-Sunday week, where you can browse its tables, fixtures and results.'),
     ('Weekend context', 'The front page prioritises upcoming games or recent results depending on the day. On Knockout Cup quarter-final dates, a winner path tree appears below the usual fixtures and results.'),
