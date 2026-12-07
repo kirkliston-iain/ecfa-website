@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { matchReferees, needsAssistants, officialAllowed, proposeAssistants } from '../utils/appointmentMatching'
+import { isAppointmentFixture, currentFixtureAllocations } from '../utils/appointmentFixtures.mjs'
 
 const today = new Date().toISOString().slice(0, 10)
 const emptyWeekRules = { unavailableReferees: [], refereeTeamBlocks: [], fixedAssignments: [], notes: '' }
@@ -154,7 +155,7 @@ export default function MatchAppointments() {
       const [settingsResult, { data: refereeRows }, { data: historyRows }, venueResult] = await Promise.all([
         supabase.from('appointment_settings').select('settings').eq('id', true).single(),
         supabase.from('referees').select('id, name').order('name'),
-        supabase.from('fixtures').select('id, fixture_date, venue, referee_name, home_team:home_team_id(id, name), away_team:away_team_id(id, name)').not('fixture_date', 'is', null),
+        supabase.from('fixtures').select('id, fixture_date, venue, referee_name, hidden_from_public, home_team:home_team_id(id, name), away_team:away_team_id(id, name)').not('fixture_date', 'is', null),
         supabase.from('venues').select('name').order('name'),
       ])
       if (settingsResult.error || !settingsResult.data?.settings) {
@@ -177,7 +178,7 @@ export default function MatchAppointments() {
       })
       setSettings({ ...loaded, venues })
       setReferees(refereeRows || [])
-      setHistory(historyRows || [])
+      setHistory((historyRows || []).filter(isAppointmentFixture))
     }
     loadBase()
   }, [])
@@ -192,7 +193,7 @@ export default function MatchAppointments() {
     setMessage('')
     const [{ data: fixtureRows, error: fixtureError }, { data: week, error: weekError }] = await Promise.all([
       supabase.from('fixtures')
-        .select('id, fixture_date, venue, referee_name, assistant_1_name, assistant_2_name, round_name, stage:stage_id(name, stage_type), status, home_team:home_team_id(id, name), away_team:away_team_id(id, name)')
+        .select('id, fixture_date, venue, referee_name, assistant_1_name, assistant_2_name, round_name, stage:stage_id(name, stage_type), status, hidden_from_public, home_team:home_team_id(id, name), away_team:away_team_id(id, name)')
         .in('status', ['scheduled', 'played']).order('fixture_date'),
       supabase.from('appointment_weeks').select('*').eq('week_date', weekDate).maybeSingle(),
     ])
@@ -202,16 +203,16 @@ export default function MatchAppointments() {
       setLoading(false)
       return
     }
-    const matchdayFixtures = (fixtureRows || []).filter((fixture) => fixture.fixture_date?.slice(0, 10) === weekDate)
+    const matchdayFixtures = (fixtureRows || []).filter((fixture) => isAppointmentFixture(fixture) && fixture.fixture_date?.slice(0, 10) === weekDate)
     setFixtures(matchdayFixtures)
     if (week) {
       // Fixture venue/time assignments are the source of truth. The slot list
       // is rebuilt below once React has derived pitch numbers from the fixtures.
       setAvailableSlots(week.available_slots || [])
       setAvailableReferees(week.available_referees || [])
-      setAllocations(week.allocations || [])
+      setAllocations(currentFixtureAllocations(week.allocations, matchdayFixtures))
       setStatus(week.status || 'draft')
-      setWeekRules({ ...emptyWeekRules, ...(week.constraints || {}) })
+      setWeekRules({ ...emptyWeekRules, ...(week.constraints || {}), fixedAssignments: currentFixtureAllocations(week.constraints?.fixedAssignments, matchdayFixtures) })
     } else {
       const defaults = settings.venues.filter((venue) => !venue.additional).flatMap((venue) => venue.slots.flatMap((slot) =>
         Array.from({ length: slot.pitches }, (_, index) => slotKey(venue.name, slot.start, index + 1))
@@ -339,7 +340,7 @@ export default function MatchAppointments() {
       available_slots: availableSlots,
       available_referees: availableReferees,
       constraints: weekRules,
-      allocations: nextAllocations,
+      allocations: currentFixtureAllocations(nextAllocations, fixtures),
       status: nextStatus,
       updated_at: new Date().toISOString(),
       updated_by: user?.id || null,
@@ -426,7 +427,7 @@ export default function MatchAppointments() {
           <details>
             <summary style={summaryStyle}>How the current suggestions are made</summary>
             <div style={{ ...helpStyle, marginTop: 8 }}>
-              Each selected, eligible referee can receive one game. Matching the area assigned to the fixture's venue gets 35 points, an “Any” preference gets 12, and a different area gets 0. Each previous appointment involving either team subtracts 24 points; previous overall appointments also lower the score slightly. South East Saints home games are assigned first. Team limits apply to referees only. After referees are allocated, remaining available officials are proposed as Assistant 1 and Assistant 2 for semi-finals and finals. Assistant suggestions follow preferred venues and areas, without team restrictions or repeat-team penalties. Each official receives only one role per matchday.
+              Each selected, eligible referee can receive one game. Matching the area assigned to the fixture's venue gets 35 points, an “Any” preference gets 12, and a different area gets 0. Each previous appointment involving either team subtracts 24 points; previous overall appointments also lower the score slightly. Team limits apply to referees only. After referees are allocated, remaining available officials are proposed as Assistant 1 and Assistant 2 for semi-finals and finals. Assistant suggestions follow preferred venues and areas, without team restrictions or repeat-team penalties. Each official receives only one role per matchday.
             </div>
           </details>
           <details style={{ marginTop: 12 }}>
