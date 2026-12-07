@@ -1,3 +1,4 @@
+import { servedFixtures, hasRecordedDecision } from '../utils/suspensionProgress'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -329,13 +330,7 @@ export default function Discipline() {
   }
 
   function gamesPlayedSince(teamId, startDate) {
-    if (!teamId || !startDate) return 0
-    const start = String(startDate).slice(0, 10)
-    return playedFixtures.filter(
-      (fixture) =>
-        String(fixture.fixture_date).slice(0, 10) > start &&
-        (fixture.home_team_id === teamId || fixture.away_team_id === teamId)
-    ).length
+    return servedFixtures(playedFixtures, teamId, startDate, new Date().toISOString()).length
   }
 
   async function loadSquad(teamId) {
@@ -487,16 +482,14 @@ export default function Discipline() {
       ? gamesPlayedSince(s.team.id, s.start_date || s.created_at)
       : Number(s.games_served || 0),
   }))
-  const manuallyCoveredPlayers = new Set(
-    manualSuspensions.filter((s) => s.status === 'active').map((s) => s.player?.id)
-  )
+  const hasDecision = (playerId, offenceDate) => hasRecordedDecision(suspensions, playerId, offenceDate)
 
   const automaticSeriousSuspensions = seriousRows
     .filter((row) => {
       const served = gamesPlayedSince(row.team?.id, row.startDate)
       const dateBanActive = row.availableFrom && new Date(`${row.availableFrom}T23:59:59`) >= new Date()
       return (
-        !manuallyCoveredPlayers.has(row.player?.id) &&
+        !hasDecision(row.player?.id, row.startDate) &&
         (row.isLifetime || dateBanActive || (row.gamesBanned && served < row.gamesBanned))
       )
     })
@@ -514,7 +507,7 @@ export default function Discipline() {
     }))
 
   const automaticRedSuspensions = regularRedRows
-    .filter((row) => !manuallyCoveredPlayers.has(row.player.id) && gamesPlayedSince(row.team?.id, row.startDate) < 1)
+    .filter((row) => !hasDecision(row.player.id, row.startDate) && gamesPlayedSince(row.team?.id, row.startDate) < 1)
     .map((row) => ({
       id: `red-${row.key}`,
       player: row.player,
@@ -529,7 +522,7 @@ export default function Discipline() {
 
   const automaticThresholdSuspensions = playerRows
     .filter((row) => {
-      if (!row.ban || !row.thresholdStartDate || manuallyCoveredPlayers.has(row.player?.id)) return false
+      if (!row.ban || !row.thresholdStartDate || hasDecision(row.player?.id, row.thresholdStartDate)) return false
       return gamesPlayedSince(row.team?.id, row.thresholdStartDate) < row.ban.games
     })
     .map((row) => ({
@@ -661,7 +654,7 @@ export default function Discipline() {
                         <>
                           <p className="discipline-history-meta">Played team fixtures after {String(s.start_date || s.created_at).slice(0, 10)}, using the same rule as the ban counter.</p>
                           <ul>
-                            {playedFixtures.filter((fixture) => String(fixture.fixture_date).slice(0, 10) > String(s.start_date || s.created_at).slice(0, 10) && (fixture.home_team_id === s.team.id || fixture.away_team_id === s.team.id)).map((fixture) => (
+                            {servedFixtures(playedFixtures, s.team.id, s.start_date || s.created_at, new Date().toISOString()).map((fixture) => (
                               <li key={fixture.id}><Link to={`/fixtures/${fixture.id}`}>{new Date(fixture.fixture_date).toLocaleDateString('en-GB')} · {fixture.home_team?.name || 'Home team'} v {fixture.away_team?.name || 'Away team'} →</Link></li>
                             ))}
                           </ul>

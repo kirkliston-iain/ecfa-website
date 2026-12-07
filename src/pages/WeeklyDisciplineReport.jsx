@@ -1,3 +1,4 @@
+import { servedFixtures, hasRecordedDecision } from '../utils/suspensionProgress'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Document, ImageRun, Packer, PageOrientation, Paragraph } from 'docx'
@@ -45,13 +46,8 @@ function hasCurrentTeam(ban) {
   return Boolean(ban.team && normalName(ban.team) !== 'no team')
 }
 
-function gamesPlayedSince(fixtures, teamId, startDate) {
-  if (!teamId || !startDate) return 0
-  const start = dateKey(startDate)
-  return fixtures.filter((fixture) =>
-    dateKey(fixture.fixture_date) > start &&
-    (fixture.home_team_id === teamId || fixture.away_team_id === teamId)
-  ).length
+function gamesPlayedSince(fixtures, teamId, startDate, throughDate) {
+  return servedFixtures(fixtures, teamId, startDate, throughDate).length
 }
 
 function wrapLines(ctx, text, maxWidth) {
@@ -407,6 +403,7 @@ export default function WeeklyDisciplineReport() {
   )
 
   const reportData = useMemo(() => {
+    const gamesServed = (teamId, startDate) => gamesPlayedSince(fixtures, teamId, startDate, reportDate)
     const surnamesByName = new Map(
       [...records, ...suspensions].map((row) => [
         normalName(fullName(row.player)),
@@ -568,16 +565,17 @@ export default function WeeklyDisciplineReport() {
       if (suspension.is_lifetime) return true
       if (suspension.available_from) return new Date(`${suspension.available_from}T23:59:59`) >= new Date()
       const served = suspension.team?.id
-        ? gamesPlayedSince(fixtures, suspension.team.id, suspension.start_date || suspension.created_at)
+        ? gamesServed(suspension.team.id, suspension.start_date || suspension.created_at)
         : Number(suspension.games_served || 0)
       return !suspension.games_banned || served < suspension.games_banned
     })
 
-    const coveredPlayers = new Set(activeManual.map((row) => row.player?.id))
+    // A recorded decision still overrides the default sanction after it is served.
+    const hasDecision = (playerId, offenceDate) => hasRecordedDecision(suspensions, playerId, offenceDate)
     const regularRedBans = new Map()
     for (const row of records.filter((record) => record.card_type === 'red' && Number(record.card_count || 0) > 0 && dateKey(record.fixture?.fixture_date) <= reportDate)) {
       const key = `${row.player?.id}::${row.fixture?.id}`
-      if (seriousFixturePlayers.has(key) || coveredPlayers.has(row.player?.id) || gamesPlayedSince(fixtures, row.team?.id, row.fixture?.fixture_date) >= 1) continue
+      if (seriousFixturePlayers.has(key) || hasDecision(row.player?.id, row.fixture?.fixture_date) || gamesServed(row.team?.id, row.fixture?.fixture_date) >= 1) continue
       regularRedBans.set(key, {
         player: fullName(row.player), team: row.team?.name || 'No team',
         ban: 'Red card - 1-match ban', progress: '0 served · 1 remaining', indefinite: false,
@@ -592,12 +590,13 @@ export default function WeeklyDisciplineReport() {
       if (row.fixture?.fixture_date) group.dates.push(dateKey(row.fixture.fixture_date))
     }
 
-    const automatic = Array.from(seriousGroups.values()).filter((row) => !coveredPlayers.has(row.player?.id)).map((row) => {
+    const automatic = Array.from(seriousGroups.values()).map((row) => {
       const rule = SERIOUS_RULES[row.serious_offence]
       if (!rule) return null
       const tier = rule.tiers[Math.min(row.count - 1, rule.tiers.length - 1)]
       const startDate = row.dates.sort().at(-1)
-      const served = gamesPlayedSince(fixtures, row.team?.id, startDate)
+      if (hasDecision(row.player?.id, startDate)) return null
+      const served = gamesServed(row.team?.id, startDate)
       let active = true
       let progress = ''
       let ban = rule.label
@@ -620,7 +619,7 @@ export default function WeeklyDisciplineReport() {
 
     const manualBans = activeManual.map((row) => {
       const served = row.team?.id
-        ? gamesPlayedSince(fixtures, row.team.id, row.start_date || row.created_at)
+        ? gamesServed(row.team.id, row.start_date || row.created_at)
         : Number(row.games_served || 0)
       return {
         player: fullName(row.player),
