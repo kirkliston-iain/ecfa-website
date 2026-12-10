@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx'
 import { jsPDF } from 'jspdf'
@@ -6,7 +6,7 @@ import { supabase } from '../supabaseClient'
 import { packAnalytics, coverageNote } from '../utils/playerPack.mjs'
 import './playerPack.css'
 import { regularFont as regular, boldFont as bold } from '../utils/teamPackFonts'
-import { trackInteraction } from '../utils/webAnalytics'
+import { trackInteraction, trackPackOpen } from '../utils/webAnalytics'
 
 const PAGE_SIZE = 1000
 const CURRENT_SEASON = '2026/27'
@@ -178,6 +178,7 @@ export default function PlayerReportDownload() {
   const [showPlayerResults, setShowPlayerResults] = useState(false)
   const [season, setSeason] = useState('combined')
   const [viewing, setViewing] = useState(true)
+  const reportTitle = useRef(null)
   const [working, setWorking] = useState('')
 
   useEffect(() => {
@@ -235,7 +236,6 @@ export default function PlayerReportDownload() {
     setPlayerKey(player.key)
     setPlayerSearch(player.name)
     setShowPlayerResults(false)
-    trackInteraction('view', `Player pack: ${player.name}`)
   }
 
   const seasons = useMemo(() => {
@@ -336,6 +336,18 @@ export default function PlayerReportDownload() {
     }
   }
 
+  const packViewLabel = report ? 'Player report opened: ' + report.playerName + ' · ' + report.selectionLabel : ''
+  useEffect(() => {
+    if (!viewing || !packViewLabel || !reportTitle.current || typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) return
+      trackPackOpen(packViewLabel)
+      observer.disconnect()
+    }, { threshold: 0.5 })
+    observer.observe(reportTitle.current)
+    return () => observer.disconnect()
+  }, [viewing, packViewLabel])
+
   if (loading) return <div className="container" style={{ padding: 48 }}>Loading player records…</div>
 
   return (
@@ -395,7 +407,7 @@ export default function PlayerReportDownload() {
       {!report ? <div style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>Select a player to create their report.</div> : viewing && <div id="player-pack-report">
         <section className="pack-hero">
           <div className="pack-eyebrow">ECFA • Player edition • {report.selectionLabel}</div>
-          <h2 style={{ marginBottom: 4 }}>{report.playerName}</h2>
+          <h2 ref={reportTitle} style={{ marginBottom: 4 }}>{report.playerName}</h2>
           <div style={{ color: '#e3eaf0' }}>Current team: <strong style={{ color: '#fff' }}>{report.currentTeam || 'Not recorded'}</strong> · {report.selectionLabel} · <strong style={{ color: '#fff' }}>{report.totalGoals} goals</strong></div>
         </section>
         <div className="pack-metrics">{[

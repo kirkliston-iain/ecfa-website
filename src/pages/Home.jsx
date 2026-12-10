@@ -968,6 +968,21 @@ export default function Home() {
         Results and fixtures across every ECFA competition.
       </p>
 
+      <section aria-labelledby="match-hub-packs" style={{ marginBottom: 20, padding: '13px 14px 14px', background: '#fff', border: '1px solid var(--line)', borderLeft: '5px solid var(--brass)', borderRadius: 8 }}>
+        <h2 id="match-hub-packs" style={{ margin: '0 0 9px', fontSize: 19 }}>Your football stats</h2>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 8 }}>
+          {[
+            { to: '/player-packs', title: 'Find my player stats', description: 'Goals by season and match-by-match scoring records.' },
+            { to: '/team-packs', title: 'See how your team is doing', description: 'Form, goals and venue records. Manager login required.' },
+          ].map(({ to, title, description }) => (
+            <Link key={to} to={to} style={{ display: 'flex', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 6, color: 'var(--ink)', background: '#f8fafc', textDecoration: 'none' }}>
+              <span><strong style={{ display: 'block', fontSize: 14 }}>{title}</strong><span style={{ display: 'block', color: 'var(--muted)', fontSize: 12 }}>{description}</span></span>
+              <span aria-hidden="true" style={{ fontSize: 18, fontWeight: 700 }}>→</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <a className="christmas-card" href="https://appinsports.com/" target="_blank" rel="noopener noreferrer" onClick={() => trackInteraction('sponsor_click', 'Appin Sports — Match Hub')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 24, border: '1px solid var(--line)', borderLeft: '5px solid var(--brass)', borderRadius: 8, color: 'var(--ink)', textDecoration: 'none', background: '#fff' }} aria-label="Visit Appin Sports, ECFA league sponsor (opens in a new tab)">
         <ManagedSponsorLogo alt="Appin Sports" style={{ width: 76, height: 36, objectFit: 'contain', flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: 'block', fontSize: 15 }}>Appin Sports</strong><span style={{ color: 'var(--muted)', fontSize: 12 }}>ECFA league sponsor</span></span>

@@ -227,6 +227,9 @@ export default function AdminWebStats() {
           '/history': 'Archive (legacy link)',
           '/teams': 'Teams',
           '/search': 'Site search',
+          '/player-packs': 'Player packs: quick link',
+          '/team-packs': 'Team packs: quick link',
+          '/downloads/team-packs': 'Team download packs',
           '/downloads/player-report': 'Player scoring report',
           '/downloads/referee-report': 'Referee report',
           '/referees': 'Referees',
@@ -371,6 +374,14 @@ export default function AdminWebStats() {
       </section>
 
       <h2 style={{ fontSize: 24, marginBottom: 4 }}>Visits and activity</h2>
+      <section aria-label="Report pack tracking" style={{ padding: 12, margin: '8px 0 14px', border: '1px solid var(--line)', borderRadius: 8 }}>
+        <strong>Player and team packs</strong>
+        <p style={{ margin: '4px 0 8px', color: 'var(--muted)', fontSize: 13 }}>Use the quick-link visit histories below. In “What was viewed”, look for “Player report opened” or “Team report opened”. Older “Player pack” views only tracked player selections. Downloads are listed separately.</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => selectHistory({ title: 'Player pack quick-link visits', days: 30, path: '/player-packs' })}>Player pack visits</button>
+          <button type="button" onClick={() => selectHistory({ title: 'Team pack quick-link visits', days: 30, path: '/team-packs' })}>Team pack visits</button>
+        </div>
+      </section>
       <p style={{ color: 'var(--muted)', marginTop: 0, fontSize: 13 }}>New tracking, covering the last 30 days from when this feature was added. Time is an estimate while the tab is active; old page views cannot be used to calculate visit length.</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, margin: '16px 0 20px' }}>
         <button type="button" onClick={() => selectHistory({ title: 'Sponsor link clicks', days: 30, action: 'sponsor_click' })} style={metricButtonStyle}><strong>Sponsor link clicks</strong><span>{Number(engagement?.sponsor_clicks_30 || 0).toLocaleString()}</span><small>Last 30 days · {Number(engagement?.sponsor_clicks_all_time || 0).toLocaleString()} since tracking began</small></button>

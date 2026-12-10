@@ -4,7 +4,7 @@ import { supabase } from '../supabaseClient'
 import { londonToday } from '../utils/publicMatches'
 import { buildTeamAnalysis, normal, reportSeasons } from '../utils/teamAnalysis'
 import { canDownloadTeamPacks, loadTeamAnalysisData } from '../utils/teamAnalysisData'
-import { trackInteraction } from '../utils/webAnalytics'
+import { trackInteraction, trackPackOpen } from '../utils/webAnalytics'
 
 const control = { padding:'11px 12px',border:'1px solid var(--line)',borderRadius:8,fontSize:15,width:'100%',background:'#fff',color:'var(--ink)',boxSizing:'border-box' }
 const button = { padding:'12px 18px',border:0,borderRadius:8,background:'var(--ink)',color:'#fff',fontWeight:700,cursor:'pointer' }
@@ -79,10 +79,16 @@ export default function TeamReportDownload() {
       if(action==='view'){
         const url=URL.createObjectURL(pdf.output('blob'))
         previewUrls.current.add(url)
-        setPreview({url,report})
-        if(viewer&&!viewer.closed)viewer.location.replace(url)
-      }else pdf.save(teamPackFilename(report))
-      trackInteraction(action==='view'?'view':'download',`Team analysis PDF: ${team.name} / ${label} / ${competition||'All competitions'}`)
+        const viewLabel='Team report opened: '+team.name+' / '+label+' / '+(competition||'All competitions')
+        setPreview({url,report,viewLabel})
+        if(viewer&&!viewer.closed){
+          viewer.location.replace(url)
+          trackPackOpen(viewLabel)
+        }
+      }else{
+        pdf.save(teamPackFilename(report))
+        trackInteraction('download','Team analysis PDF: '+team.name+' / '+label+' / '+(competition||'All competitions'))
+      }
     }catch(err){if(viewer&&!viewer.closed)viewer.close();setError(err.message||'The PDF could not be created.')}finally{setWorking('')}
   }
   return <div className="container" style={{maxWidth:920,padding:'30px 20px 48px'}}>
@@ -113,7 +119,7 @@ export default function TeamReportDownload() {
             <button style={button} onClick={()=>preparePdf('view')} disabled={!!working||!report.stats.p}>{working==='view'?'Preparing preview…':'View PDF'}</button>
             <button style={{...button,background:'#fff',color:'var(--ink)',border:'1px solid var(--line)'}} onClick={()=>preparePdf('download')} disabled={!!working||!report.stats.p}>{working==='download'?'Creating your PDF…':'Download PDF'}</button>
           </div>
-          {preview?.report===report&&<p role="status" style={{fontSize:14}}>PDF ready. <a href={preview.url} target="_blank" rel="noopener noreferrer">Open PDF viewer</a></p>}
+          {preview?.report===report&&<p role="status" style={{fontSize:14}}>PDF ready. <a href={preview.url} target="_blank" rel="noopener noreferrer" onClick={()=>trackPackOpen(preview.viewLabel)}>Open PDF viewer</a></p>}
           {!report.stats.p&&<p>No completed matches are recorded for this selection. Choose another period or competition.</p>}
         </div>}
       </section>

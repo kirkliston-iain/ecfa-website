@@ -104,6 +104,8 @@ export default function App() {
           <Route path="/admin/referee-profiles" element={<ProtectedRoute requireAdmin><RefereeProfilesAdmin /></ProtectedRoute>} />
           <Route path="/referees" element={<RefereesHub key={location.key} />} />
           <Route path="/downloads" element={<Downloads />} />
+          <Route path="/team-packs" element={<TeamReportDownload />} />
+          <Route path="/player-packs" element={<PlayerReportDownload />} />
           <Route path="/downloads/team-packs" element={<TeamReportDownload />} />
           <Route path="/downloads/player-report" element={<PlayerReportDownload />} />
           <Route path="/downloads/referee-report" element={<Navigate to="/referees/login" replace />} />
