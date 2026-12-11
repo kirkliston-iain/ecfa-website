@@ -1,3 +1,4 @@
+import { withdrawalAwardIds } from '../src/utils/withdrawalAwards.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { buildWeeklyEdition, hasRefereeProfile, londonDate } from '../src/utils/weeklyEdition.mjs'
@@ -30,3 +31,14 @@ assert.equal(result.topScorers[0].goals,2)
 assert.equal(result.referee.name,'Valid')
 assert.equal(result.bestDefence[0].teamName,'A')
 console.log('Weekly edition checks passed: live totals, cutoff, privacy, season isolation, scorer scope, London dates and referee eligibility.')
+
+// Official awards count in the table immediately, but never in played-match statistics.
+const withAward=buildWeeklyEdition({...raw,fixtures:[match,{...match,id:withdrawalAwardIds[0],hidden_from_public:true,fixture_date:'2027-03-01T10:00:00Z',home_score:3,away_score:0}]},'2026-10-30')
+assert.equal(withAward.tables[0].rows[0].played,2)
+assert.equal(withAward.tables[0].rows[0].goalsFor,5)
+assert.equal(withAward.totals.matches,1)
+assert.equal(withAward.bestAttack[0].goalsFor,2)
+assert.equal(withAward.forms[0].played,1)
+assert.equal(withAward.forms[0].cleanSheets,1)
+assert.equal(withAward.results.length,1)
+console.log('Withdrawal awards: official table includes future awards; results, team statistics and form exclude them.')

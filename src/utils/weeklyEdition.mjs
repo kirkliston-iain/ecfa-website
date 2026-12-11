@@ -26,7 +26,7 @@ export function buildWeeklyEdition(raw, date) {
   const season = competition.season
   const start = shiftDay(date, -6)
   const fixtures = raw.fixtures.filter(f => f.hidden_from_public === false && f.stage?.competition?.season === season && f.fixture_date && f.home_team && f.away_team)
-  const tablePlayed = raw.fixtures.filter(f => (f.hidden_from_public === false || isWithdrawalAward(f)) && f.stage?.competition?.season === season && f.fixture_date && f.home_team && f.away_team).filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && londonDate(f.fixture_date) <= date)
+  const tablePlayed = raw.fixtures.filter(f => (f.hidden_from_public === false || isWithdrawalAward(f)) && f.stage?.competition?.season === season && f.fixture_date && f.home_team && f.away_team).filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && (isWithdrawalAward(f) || londonDate(f.fixture_date) <= date))
   const played = fixtures.filter(isPublicMatch).filter(f => f.status === 'played' && f.home_score != null && f.away_score != null && londonDate(f.fixture_date) <= date)
   const leagueStages = raw.stages.filter(s => s.competition_id === competition.id && s.stage_type === 'group')
   const tableSets = leagueStages.flatMap(stage => (stage.groups || []).map(group => {
@@ -36,8 +36,9 @@ export function buildWeeklyEdition(raw, date) {
   }))
   const rows = tableSets.flatMap(t => t.rows)
   const league = played.filter(f => f.stage?.competition?.slug === 'appin-league')
+  const publicRows = computeStandings(rows.map(r => ({ id: r.teamId, name: r.teamName, logo_url: r.teamLogo })), league)
   const leaders = (field, ascending = false) => {
-    const eligible = rows.filter(r => r.played > 0)
+    const eligible = publicRows.filter(r => r.played > 0)
     if (!eligible.length) return []
     const best = (ascending ? Math.min : Math.max)(...eligible.map(r => r[field]))
     return eligible.filter(r => r[field] === best)
@@ -66,7 +67,7 @@ export function buildWeeklyEdition(raw, date) {
   const eligibleRefs = raw.referees.filter(hasRefereeProfile).sort((a,b) => a.name.localeCompare(b.name))
   const weekIndex = Math.max(0, Math.floor((new Date(`${date}T12:00:00Z`) - new Date('2026-10-30T12:00:00Z')) / 604800000))
   const featured = eligibleRefs.length ? eligibleRefs[weekIndex % eligibleRefs.length] : null
-  const forms = rows.map(row => {
+  const forms = publicRows.map(row => {
     const matches = league.filter(f => f.home_team.id === row.teamId || f.away_team.id === row.teamId).sort((a,b) => b.fixture_date.localeCompare(a.fixture_date))
     const results = matches.map(f => { const home = f.home_team.id === row.teamId; const own = home ? f.home_score : f.away_score; const other = home ? f.away_score : f.home_score; return own > other ? 'W' : own === other ? 'D' : 'L' })
     const unbeaten = results.findIndex(r => r === 'L')
