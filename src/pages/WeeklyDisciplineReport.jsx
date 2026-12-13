@@ -356,8 +356,6 @@ export default function WeeklyDisciplineReport() {
   const [graphicUrl, setGraphicUrl] = useState('')
   const [graphicBlob, setGraphicBlob] = useState(null)
   const [exporting, setExporting] = useState('')
-  const [captionCopied, setCaptionCopied] = useState(false)
-  const captionRef = useRef(null)
   const canvasRef = useRef(null)
 
   useEffect(() => {
@@ -655,7 +653,6 @@ export default function WeeklyDisciplineReport() {
   }, [records, teams, suspensions, fixtures, reportDate])
 
   function generate() {
-    setCaptionCopied(false)
     setGenerating(true)
     setError('')
     try {
@@ -761,26 +758,14 @@ export default function WeeklyDisciplineReport() {
     return [`ECFA weekly disciplinary update — ${displayDate(reportDate)}`, newBanText, thresholdText].join('\n\n')
   }, [reportData, reportDate])
 
-  async function copyCaption() {
-    try {
-      await navigator.clipboard.writeText(shareText)
-      setCaptionCopied(true)
-    } catch {
-      captionRef.current?.focus()
-      captionRef.current?.select()
-      setError('Select and copy the caption below, then paste it into WhatsApp.')
-    }
-  }
-
-  function shareTextToWhatsApp() {
-    window.location.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`
-  }
-
   async function share() {
     if (!graphicBlob) return
     const file = new File([graphicBlob], `ecfa-weekly-discipline-${reportDate}.png`, { type: 'image/png' })
+    // Keep file and caption in one share request. Also copy the caption
+    // without awaiting, preserving the user gesture needed by navigator.share.
+    // Some receiving apps discard text when accepting an image.
+    try { navigator.clipboard?.writeText(shareText)?.catch(() => {}) } catch {}
     const shareData = {
-      title: 'ECFA Weekly Discipline',
       text: shareText,
       files: [file],
     }
@@ -824,19 +809,18 @@ export default function WeeklyDisciplineReport() {
         <>
           <img src={graphicUrl} alt={`ECFA weekly discipline report for ${displayDate(reportDate)}`} style={{ width: '100%', display: 'block', border: '1px solid var(--line)', borderRadius: 8, marginBottom: 14 }} />
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button onClick={share} style={{ ...primaryButtonStyle, flex: '1 1 220px' }}>Share graphic</button>
-            <button onClick={shareTextToWhatsApp} style={{ ...secondaryButtonStyle, flex: '1 1 220px' }}>Share text to WhatsApp</button>
+            <button onClick={share} style={{ ...primaryButtonStyle, flex: '1 1 220px' }}>Share to WhatsApp</button>
             <button onClick={downloadPdf} disabled={Boolean(exporting)} style={{ ...secondaryButtonStyle, flex: '1 1 150px' }}>{exporting === 'pdf' ? 'Creating PDF…' : 'Download PDF'}</button>
             <button onClick={downloadWord} disabled={Boolean(exporting)} style={{ ...secondaryButtonStyle, flex: '1 1 150px' }}>{exporting === 'word' ? 'Creating Word…' : 'Download Word'}</button>
             <button onClick={download} style={{ ...secondaryButtonStyle, flex: '1 1 180px' }}>Download graphic</button>
           </div>
           <p style={{ color: 'var(--muted)', fontSize: 12 }}>
-            WhatsApp may leave out the caption when sharing a graphic. Use Share text to WhatsApp to send the ban details separately, or copy the caption and paste it alongside the image.
+            Share sends the graphic and caption together. The caption is also copied where supported: if WhatsApp leaves it blank, paste it into the caption field before sending.
           </p>
-          <label htmlFor="discipline-caption" style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>WhatsApp caption — ban lengths and reasons</label>
-          <textarea id="discipline-caption" ref={captionRef} readOnly value={shareText} rows={12} style={{ ...selectStyle, resize: 'vertical', fontSize: 16 }} />
-          <button onClick={copyCaption} style={{ ...secondaryButtonStyle, marginTop: 10 }}>{captionCopied ? 'Caption copied' : 'Copy caption'}</button>
-          <span role="status" style={{ marginLeft: 10 }}>{captionCopied ? 'Paste into WhatsApp with the graphic.' : ''}</span>
+          <details>
+            <summary>View caption</summary>
+            <textarea aria-label="WhatsApp caption" readOnly value={shareText} rows={12} style={{ ...selectStyle, resize: 'vertical', fontSize: 16 }} onFocus={(event) => event.target.select()} />
+          </details>
         </>
       )}
     </div>
