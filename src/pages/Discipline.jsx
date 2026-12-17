@@ -1,4 +1,4 @@
-import { servedFixtures, hasRecordedDecision } from '../utils/suspensionProgress'
+import { servedFixtures, hasRecordedDecision, suspensionGamesServed, suspensionServedFixtures } from '../utils/suspensionProgress'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -312,10 +312,16 @@ export default function Discipline() {
     setSeriousRows(seriousList)
   }
 
+  useEffect(() => {
+    const refresh = () => loadSuspensions()
+    window.addEventListener('ban-registration-approved', refresh)
+    return () => window.removeEventListener('ban-registration-approved', refresh)
+  }, [])
+
   async function loadSuspensions() {
     const { data } = await supabase
       .from('suspensions')
-      .select('id, reason, games_banned, is_lifetime, games_served, status, notes, available_from, start_date, created_at, player:player_id(id, first_name, last_name), team:team_id(id, name)')
+      .select('id, reason, games_banned, is_lifetime, games_served, status, notes, available_from, start_date, created_at, paused_at, resume_from, served_before_pause, player:player_id(id, first_name, last_name), team:team_id(id, name)')
       .order('created_at', { ascending: false })
     setSuspensions(data || [])
   }
@@ -478,9 +484,7 @@ export default function Discipline() {
 
   const manualSuspensions = suspensions.map((s) => ({
     ...s,
-    automaticGamesServed: s.team?.id
-      ? gamesPlayedSince(s.team.id, s.start_date || s.created_at)
-      : Number(s.games_served || 0),
+    automaticGamesServed: suspensionGamesServed(playedFixtures, s, new Date().toISOString()),
   }))
   const hasDecision = (playerId, offenceDate) => hasRecordedDecision(suspensions, playerId, offenceDate)
 
@@ -646,15 +650,17 @@ export default function Discipline() {
                       <p><strong>{s.is_lifetime ? 'Indefinite / lifetime' : s.available_from ? `Available ${new Date(`${s.available_from}T12:00:00`).toLocaleDateString('en-GB')}` : `${s.automaticGamesServed} of ${s.games_banned} games served — ${Math.max(0, s.games_banned - s.automaticGamesServed)} remaining`}</strong></p>
                       <p>{s.start_date ? `Ban began: ${new Date(`${String(s.start_date).slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB')}` : 'Ban start date not recorded.'}</p>
                       {!s.isAutomatic && <p className="discipline-history-meta">Manually added ban. No originating match is linked to this ban record.</p>}
+                      {s.paused_at && <p><strong>Paused: awaiting re-registration / disciplinary confirmation. Games while deregistered do not count.</strong></p>}
+                      {s.resume_from && <p>Resumed from registration: {new Date(s.resume_from).toLocaleString('en-GB')}. Previously served: {s.served_before_pause}.</p>}
                       {s.notes && <p>{s.notes}</p>}
                       <h3>Games counted as served</h3>
                       {!s.team?.id || !(s.start_date || s.created_at) ? (
                         <p>No dated team fixture breakdown is available. Recorded games served: {s.automaticGamesServed}.</p>
                       ) : (
                         <>
-                          <p className="discipline-history-meta">Played team fixtures after {String(s.start_date || s.created_at).slice(0, 10)}, using the same rule as the ban counter.</p>
+                          <p className="discipline-history-meta">{s.paused_at ? 'No additional fixtures count while the ban is paused.' : s.resume_from ? `Played fixtures since registration, plus ${s.served_before_pause} games served before departure.` : `Played team fixtures after ${String(s.start_date || s.created_at).slice(0, 10)}.`}</p>
                           <ul>
-                            {servedFixtures(playedFixtures, s.team.id, s.start_date || s.created_at, new Date().toISOString()).map((fixture) => (
+                            {suspensionServedFixtures(playedFixtures, s, new Date().toISOString()).map((fixture) => (
                               <li key={fixture.id}><Link to={`/fixtures/${fixture.id}`}>{new Date(fixture.fixture_date).toLocaleDateString('en-GB')} · {fixture.home_team?.name || 'Home team'} v {fixture.away_team?.name || 'Away team'} →</Link></li>
                             ))}
                           </ul>
@@ -863,6 +869,7 @@ export default function Discipline() {
                       </div>
                     ) : (
                       <span>
+                        {s.paused_at && <strong>Paused — </strong>}
                         {s.is_lifetime
                           ? 'Indefinite / lifetime'
                           : s.available_from

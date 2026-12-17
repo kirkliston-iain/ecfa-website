@@ -1,3 +1,4 @@
+import { confirmOutstandingBan, acknowledgeBanRegistration } from '../lib/banRegistration.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -72,8 +73,11 @@ export default function TransfersAdmin() {
       setError('Choose a player, two different clubs and a transfer date.'); return
     }
     setSaving(true)
+    let banWarning
     try {
       if (!historyOnly) {
+        banWarning = await confirmOutstandingBan(supabase, player, message => window.confirm(message))
+        if (!banWarning.allowed) return
         const agreed = await confirmTransferAgreement(supabase, {
           playerId, playerName: playerName(player), previousTeamId: fromTeamId, newTeamId, date,
         }, message => window.confirm(message))
@@ -84,6 +88,11 @@ export default function TransfersAdmin() {
         p_transfer_date: date, p_history_only: historyOnly,
       })
       if (result.error) throw result.error
+      if (banWarning?.warned) {
+        try { await acknowledgeBanRegistration(supabase, playerId, newTeamId) }
+        catch (err) { setError(err.message) }
+      }
+      window.dispatchEvent(new Event('ban-registration-changed'))
       setMessage(historyOnly ? `Historical transfer recorded for ${playerName(player)}. Current squad unchanged.` : `${playerName(player)} moved from ${teamNames.get(fromTeamId)} to ${teamNames.get(newTeamId)}. Transfer history saved.`)
       setNewTeamId(''); setPreviousTeamId('')
       try { await load() } catch (err) { setError(`The transfer was saved, but the list could not refresh: ${err.message}. Reload this page.`) }

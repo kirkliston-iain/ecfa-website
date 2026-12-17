@@ -1,4 +1,4 @@
-import { servedFixtures, hasRecordedDecision } from '../utils/suspensionProgress'
+import { servedFixtures, hasRecordedDecision, suspensionGamesServed, suspensionServedFixtures } from '../utils/suspensionProgress'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Document, ImageRun, Packer, PageOrientation, Paragraph } from 'docx'
@@ -367,7 +367,7 @@ export default function WeeklyDisciplineReport() {
         supabase.from('player_discipline_points').select('player_name, points, team_id, team_name_raw, team:team_id(id, name)').eq('season', '2026/27'),
         supabase.from('team_points_override').select('team_id, points'),
         supabase.from('teams').select('id, name').order('name'),
-        supabase.from('suspensions').select('id, reason, games_banned, is_lifetime, games_served, status, notes, available_from, start_date, created_at, player:player_id(id, first_name, last_name), team:team_id(id, name)'),
+        supabase.from('suspensions').select('id, reason, games_banned, is_lifetime, games_served, status, notes, available_from, start_date, created_at, paused_at, resume_from, served_before_pause, player:player_id(id, first_name, last_name), team:team_id(id, name)'),
         supabase.from('fixtures').select('id, fixture_date, status, home_team_id, away_team_id').eq('status', 'played').order('fixture_date'),
         supabase.from('competitions').select('season').limit(1),
       ])
@@ -564,9 +564,7 @@ export default function WeeklyDisciplineReport() {
       if (suspension.status && suspension.status !== 'active') return false
       if (suspension.is_lifetime) return true
       if (suspension.available_from) return new Date(`${suspension.available_from}T23:59:59`) >= new Date()
-      const served = suspension.team?.id
-        ? gamesServed(suspension.team.id, suspension.start_date || suspension.created_at)
-        : Number(suspension.games_served || 0)
+      const served = suspensionGamesServed(fixtures, suspension, `${reportDate}T23:59:59Z`)
       return !suspension.games_banned || served < suspension.games_banned
     })
 
@@ -618,15 +616,13 @@ export default function WeeklyDisciplineReport() {
     }).filter(Boolean)
 
     const manualBans = activeManual.map((row) => {
-      const served = row.team?.id
-        ? gamesServed(row.team.id, row.start_date || row.created_at)
-        : Number(row.games_served || 0)
+      const served = suspensionGamesServed(fixtures, row, `${reportDate}T23:59:59Z`)
       return {
         player: fullName(row.player),
         team: row.team?.name || 'No team',
         ban: row.reason || (row.is_lifetime ? 'Indefinite ban' : 'Suspension'),
         indefinite: Boolean(row.is_lifetime),
-        progress: row.is_lifetime
+        progress: row.paused_at ? `Paused — ${Math.max(0, row.games_banned - served)} games outstanding` : row.is_lifetime
           ? 'Indefinite / lifetime'
           : row.available_from
             ? `Available ${new Date(`${row.available_from}T00:00:00`).toLocaleDateString('en-GB')}`

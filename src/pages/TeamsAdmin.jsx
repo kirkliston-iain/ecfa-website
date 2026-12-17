@@ -1,3 +1,4 @@
+import { confirmOutstandingBan, acknowledgeBanRegistration } from '../lib/banRegistration.mjs'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -135,7 +136,10 @@ export default function TeamsAdmin() {
     if (addingPlayer) return
     setAddingPlayer(true)
     setPrivateError('')
+    let banWarning
     try {
+      banWarning = await confirmOutstandingBan(supabase, player, message => window.confirm(message))
+      if (!banWarning.allowed) { setAddingPlayer(false); return }
       const agreed = await confirmTransferAgreement(supabase, {
         playerId: player.id, playerName: `${player.first_name} ${player.last_name}`,
         previousTeamId: player.team_id, newTeamId: selectedTeamId, date: londonDate(),
@@ -145,6 +149,11 @@ export default function TeamsAdmin() {
     const result = await supabase.from('players').update({ team_id: selectedTeamId }).eq('id', player.id).is('team_id', null).select('id')
     setAddingPlayer(false)
     if (result.error || !result.data?.length) { setPrivateError('Player could not be added. Refresh in case their club has changed.'); return }
+    if (banWarning.warned) {
+      try { await acknowledgeBanRegistration(supabase, player.id, selectedTeamId) }
+      catch (error) { setPrivateError(error.message) }
+    }
+    window.dispatchEvent(new Event('ban-registration-changed'))
     setExistingPlayers([]); setNewFirstName(''); setNewLastName(''); setNewDateOfBirth('')
     setPrivateMessage('Existing player added. Previous squad and transfer history retained. Private details can be edited on their squad row.')
     loadSquad(selectedTeamId)

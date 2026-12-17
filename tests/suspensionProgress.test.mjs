@@ -14,3 +14,19 @@ for (const status of ['active', 'served']) {
   assert.equal(hasRecordedDecision(decisions, 'other', '2026-10-17'), false)
 }
 console.log('Suspension regression checks passed')
+
+const { suspensionGamesServed, suspensionServedFixtures } = await import('../src/utils/suspensionProgress.js')
+const returnedFixtures = [
+  { status: 'played', fixture_date: '2026-12-12T10:00:00Z', home_team_id: 'new' },
+  { status: 'played', fixture_date: '2026-12-19T10:00:00Z', home_team_id: 'new' },
+  { status: 'postponed', fixture_date: '2026-12-26T10:00:00Z', home_team_id: 'new' },
+  { status: 'played', fixture_date: '2027-01-02T10:00:00Z', away_team_id: 'new' },
+]
+const frozen = { paused_at: '2026-12-05T12:00:00Z', served_before_pause: 2, team_id: 'new', games_banned: 5 }
+assert.equal(suspensionGamesServed(returnedFixtures, frozen, '2027-01-03T00:00:00Z'), 2)
+assert.deepEqual(suspensionServedFixtures(returnedFixtures, frozen, '2027-01-03T00:00:00Z'), [])
+const resumed = { ...frozen, paused_at: null, resume_from: '2026-12-19T09:00:00Z' }
+assert.equal(suspensionGamesServed(returnedFixtures, resumed, '2027-01-03T00:00:00Z'), 4)
+assert.equal(suspensionServedFixtures(returnedFixtures, resumed, '2027-01-03T00:00:00Z').length, 2)
+assert.equal(suspensionGamesServed(returnedFixtures, { ...resumed, resume_from: '2026-12-19T11:00:00Z' }, '2027-01-03T00:00:00Z'), 3)
+console.log('Paused and resumed suspension checks passed')
