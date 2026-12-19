@@ -71,10 +71,10 @@ function liveFinal(fixture) {
   }
 }
 
-function Cell({ row, final }) {
+function Cell({ row, final, leagueUrl }) {
   if (!row || row.status === 'not_existing') return <span style={{ color: 'var(--line)' }}>**</span>
   if (row.status === 'void') return <span style={{ color: 'var(--line)' }}>*</span>
-  return <span><TeamHistoryLink name={row.winner_name} id={row.team_id} />{final?.fixtureId && <Link to={`/fixtures/${final.fixtureId}`} style={{ display: 'block', fontSize: 11, color: 'var(--brass)', marginTop: 3 }}>View final</Link>}</span>
+  return <span><TeamHistoryLink name={row.winner_name} id={row.team_id} />{leagueUrl && <Link to={leagueUrl} aria-label={`View league table for ${row.season}`} style={{ display: 'block', fontSize: 11, color: 'var(--brass)', marginTop: 3 }}>View league table</Link>}{final?.fixtureId && <Link to={`/fixtures/${final.fixtureId}`} style={{ display: 'block', fontSize: 11, color: 'var(--brass)', marginTop: 3 }}>View final</Link>}</span>
 }
 
 export default function HonoursPage() {
@@ -84,6 +84,7 @@ export default function HonoursPage() {
   const [totals, setTotals] = useRememberedState('totals', [])
   const [cupFinals, setCupFinals] = useRememberedState('cupFinals', [])
   const [seasons, setSeasons] = useRememberedState('seasons', [])
+  const [leagueLinks, setLeagueLinks] = useRememberedState('leagueLinks', {})
   const [finalSeason, setFinalSeason] = useRememberedState('finalSeason', params.get('season') || '')
   const [finalCompetitionFilter, setFinalCompetitionFilter] = useRememberedState('finalCompetitionFilter', '')
   const [finalTeam, setFinalTeam] = useRememberedState('finalTeam', params.get('team') || '')
@@ -93,7 +94,7 @@ export default function HonoursPage() {
     let cancelled = false
 
     async function load() {
-      const [{ data }, { data: historicFinals }, { data: liveFixtures }, { data: competitions }] = await Promise.all([
+      const [{ data }, { data: historicFinals }, { data: liveFixtures }, { data: competitions }, { data: archiveSeasons }, { data: tableSeasons }] = await Promise.all([
         supabase.from('honours').select('season, competition, status, winner_name, team_id'),
         supabase.from('historic_fixtures')
           .select('id, season, competition_name, home_team_name, home_goals, away_team_name, away_goals, comment, penalty_winner_name')
@@ -101,10 +102,24 @@ export default function HonoursPage() {
         supabase.from('fixtures')
           .select('id, round_name, status, hidden_from_public, home_score, away_score, went_to_extra_time, home_extra_time_score, away_extra_time_score, decided_by_penalties, home_penalty_score, away_penalty_score, home_team:home_team_id(id, name), away_team:away_team_id(id, name), stage:stage_id(competition:competition_id(name, season))')
           .eq('status', 'played').eq('hidden_from_public', false).range(0, 9999),
-        supabase.from('competitions').select('season'),
+        supabase.from('competitions').select('name, slug, season'),
+        supabase.from('historic_fixture_seasons').select('season'),
+        supabase.from('historic_league_tables').select('season'),
       ])
 
       if (cancelled) return
+
+      const links = {}
+      for (const entry of [...(archiveSeasons || []), ...(tableSeasons || [])]) {
+        links[entry.season] = `/archive?${new URLSearchParams({ season: entry.season, view: 'table', tableDate: 'final' })}`
+      }
+      for (const competition of competitions || []) {
+        const season = competition.season?.replace('-', '/')
+        if (/league/i.test(competition.name) && !/cup/i.test(competition.name) && !links[season]) {
+          links[season] = `/competitions/${competition.slug}`
+        }
+      }
+      setLeagueLinks(links)
 
       const g = {}
       const totalsMap = {}
@@ -220,7 +235,7 @@ export default function HonoursPage() {
                 <td style={{ padding: '8px', fontWeight: 700, whiteSpace: 'nowrap' }}><Link to={`/archive?season=${encodeURIComponent(season)}`}>{season}</Link></td>
                 {COMPETITIONS.map((c) => (
                   <td key={c} style={{ padding: '8px' }}>
-                    <Cell row={grid[`${season}|${c}`]} final={cupFinals.find((final) => final.season === season && final.competition === c)} />
+                    <Cell row={grid[`${season}|${c}`]} leagueUrl={c === 'League' ? leagueLinks[season] : undefined} final={cupFinals.find((final) => final.season === season && final.competition === c)} />
                   </td>
                 ))}
               </tr>
