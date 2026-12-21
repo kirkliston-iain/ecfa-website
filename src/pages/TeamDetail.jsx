@@ -105,6 +105,7 @@ export default function TeamDetail() {
   const [honours, setHonours] = useRememberedState('honours', [])
   const [loading, setLoading] = useRememberedState('loading', true)
   const [error, setError] = useRememberedState('error', null)
+  const [resultCompetition, setResultCompetition] = useRememberedState('resultCompetition', 'all')
   const [fixtureMonth, setFixtureMonth] = useRememberedState('fixtureMonth', '')
   const [fixtureDate, setFixtureDate] = useRememberedState('fixtureDate', '')
   const [fixtureCompetition, setFixtureCompetition] = useRememberedState('fixtureCompetition', 'appin-league')
@@ -180,6 +181,7 @@ export default function TeamDetail() {
         .order('season', { ascending: true })
 
       if (!cancelled) {
+        setResultCompetition('all')
         setFixtureCompetition('appin-league')
         setFixtureMonth('')
         setFixtureDate('')
@@ -212,6 +214,9 @@ export default function TeamDetail() {
     (!fixtureMonth || fixtureDay(f).startsWith(fixtureMonth)) &&
     (!fixtureDate || fixtureDay(f) === fixtureDate)
   )
+  const resultCompetitions = [...new Map(playedFixtures.map((fixture) => fixture.stage?.competition).filter((competition) => competition?.slug).map((competition) => [competition.slug, competition])).values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const filteredResults = playedFixtures.filter((fixture) => resultCompetition === 'all' || fixture.stage?.competition?.slug === resultCompetition)
   const topScorers = scorers.slice(0, 5)
 
   async function shareFixtures() {
@@ -336,7 +341,7 @@ export default function TeamDetail() {
         </div>
       )}
 
-      <nav className="hub-navigation" aria-label="Team page sections">{[['overview','Overview'],['players','Players'],['fixtures','Fixtures'],['records','Records']].map(([key,label])=><button type="button" key={key} aria-pressed={hubSection===key} onClick={()=>setHubSection(key)}>{label}</button>)}</nav>
+      <nav className="hub-navigation" aria-label="Team page sections">{[['overview','Overview'],['players','Players'],['fixtures','Fixtures'],['results','Results'],['records','Records']].map(([key,label])=><button type="button" key={key} aria-pressed={hubSection===key} onClick={()=>setHubSection(key)}>{label}</button>)}</nav>
       <div hidden={hubSection !== 'overview'}><TeamHub key={team.id} team={team}/></div>
       <div hidden={hubSection !== 'records'} id="team-records">
       {honours.length > 0 && (
@@ -492,13 +497,22 @@ export default function TeamDetail() {
         )}
       </section>
 
-      <section hidden={hubSection !== 'records'} style={{ marginBottom: 24 }}>
+      <section hidden={hubSection !== 'results'} id="team-results" style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 16, paddingBottom: 8, borderBottom: '1px solid var(--line)' }}>
           Results
         </h2>
-        {playedFixtures.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 14 }}>No results yet.</p>}
+        <p style={{ color: 'var(--muted)', fontSize: 13 }}>Completed matches, latest first. Scores are shown in home–away order. Select a match for full details.</p>
+        <div className="team-fixture-filters">
+          <label>Competition
+            <select value={resultCompetition} onChange={(event) => setResultCompetition(event.target.value)}>
+              <option value="all">All competitions</option>
+              {resultCompetitions.map((competition) => <option key={competition.slug} value={competition.slug}>{competition.name}</option>)}
+            </select>
+          </label>
+        </div>
+        {filteredResults.length === 0 && <p style={{ color: 'var(--muted)', fontSize: 14 }}>No results for this selection.</p>}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {playedFixtures.map((f) => {
+          {filteredResults.map((f) => {
             const opponent = f.home_team?.id === team.id ? f.away_team : f.home_team
             const isHome = f.home_team?.id === team.id
             const result = resultFor(f, team.id)
@@ -537,6 +551,9 @@ export default function TeamDetail() {
                     <span style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
                       <strong title={isHome ? 'Home' : 'Away'} style={{ color: 'var(--brass)', fontSize: 12 }}>{isHome ? 'H' : 'A'}</strong>
                       <span>{opponent?.name || 'Opponent TBC'}</span>
+                    </span>
+                    <span style={{ display: 'block', color: 'var(--muted)', fontSize: 12, marginTop: 3 }}>
+                      {f.stage?.competition?.name || 'Competition not recorded'}
                     </span>
                     <span style={{ display: 'block', color: 'var(--muted)', fontSize: 12, marginTop: 3 }}>
                       Venue: {f.venue && f.venue.trim().toUpperCase() !== 'N/A' ? f.venue : 'Not recorded'}
