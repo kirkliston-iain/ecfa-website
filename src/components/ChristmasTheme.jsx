@@ -3,9 +3,9 @@ import './ChristmasTheme.css'
 import { CHASE_SECONDS, FALLBACK_GRINCH_LINES } from '../utils/christmasChase.mjs'
 import { loadGrinchLines } from '../utils/christmasChaseData'
 
-// One-off 2026 celebration, inclusive of 28 December in Edinburgh.
+// One-off 2026 celebration, switched off on 28 December in Edinburgh.
 export const CHRISTMAS_START = Date.parse('2026-12-01T00:00:00Z')
-export const CHRISTMAS_END = Date.parse('2026-12-29T00:00:00Z')
+export const CHRISTMAS_END = Date.parse('2026-12-28T00:00:00Z')
 export const christmasIsActive = (now = Date.now()) => now >= CHRISTMAS_START && now < CHRISTMAS_END
 
 export function useChristmasTheme() {
